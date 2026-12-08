@@ -78,4 +78,4 @@ except when a user voluntarily submits a sanitized debug log for support.
 Questions about this policy may be submitted through the project's GitHub
 repository:
 
-https://github.com/alec2dabreen/mcpe-kindle-fire-downloader
+https://github.com/thebreenis/mcpe-kindle-fire-downloader

@@ -1,6 +1,6 @@
 # APK Downloader Browser Extension for Minecraft: Kindle Fire Edition
 
-Version 1.0
+Version 1.1.1
 
 This browser extension downloads the Kindle Fire edition of Minecraft from the Amazon
 Appstore account that owns it.
@@ -19,8 +19,11 @@ whether the account owns the app or to purchase it before using the extension.
 ## Downloading Minecraft
 
 1. Open the extension's Options page.
-2. Log in with the Amazon account that already owns Minecraft.
-3. Click **Download APK**.
+2. Click **Login using Amazon**. The extension displays a short code and opens
+   Amazon's code entry page in another tab.
+3. Sign in to the Amazon account that owns Minecraft, enter the displayed code,
+   and keep the extension's Options page open until it confirms sign-in.
+4. Click **Download APK**.
 
 Before downloading, the extension reads the live Minecraft app page on Amazon
 and attempts to determine the latest available version. It extracts Amazon's
@@ -50,7 +53,7 @@ of every **Download APK** click and is kept only in the current Options page—n
 extension storage.
 
 Copy the log and include it in a new report on the
-[GitHub Issues page](https://github.com/alec2dabreen/mcpe-kindle-fire-downloader/issues).
+[GitHub Issues page](https://github.com/thebreenis/mcpe-kindle-fire-downloader/issues).
 
 The proven Minecraft authentication route:
 
@@ -58,6 +61,6 @@ The proven Minecraft authentication route:
 
 Written by Alec Breen | TheBreenis.
 
-<https://github.com/alec2dabreen/mcpe-kindle-fire-downloader>
+<https://github.com/thebreenis/mcpe-kindle-fire-downloader>
 
 Released under the MIT License. Feel free to fork. Fork away, as they say.

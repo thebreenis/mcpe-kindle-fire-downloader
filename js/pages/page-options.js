@@ -4,6 +4,7 @@
     var MINECRAFT_ASIN = "B00992CF6W";
     var MINECRAFT_PAGE = "https://www.amazon.com/dp/" + MINECRAFT_ASIN;
     var attemptLog = [];
+    var loginAttempt = null;
 
     function resetAttemptLog() {
         attemptLog = [];
@@ -168,34 +169,115 @@
 
     function showLogin() {
         document.querySelector("section.section-login").style.display = "block";
+        var button = document.getElementById("btn-oa2");
+        var panel = document.getElementById("login-code-panel");
+        var status = document.getElementById("login-status");
+
+        function stopLogin(message) {
+            if (loginAttempt) {
+                loginAttempt.cancelled = true;
+                clearTimeout(loginAttempt.timer);
+                loginAttempt = null;
+            }
+            button.disabled = false;
+            button.textContent = "Login using Amazon";
+            panel.style.display = "none";
+            status.textContent = message;
+        }
+
+        function schedulePoll(attempt, user, pair, intervalMs) {
+            if (attempt.cancelled) return;
+            if (Date.now() >= attempt.deadline) {
+                stopLogin("The Amazon sign-in code expired. Click Login using Amazon to try again.");
+                return;
+            }
+            attempt.timer = setTimeout(function() {
+                if (attempt.cancelled) return;
+                BrowserMessage.sendMessage({
+                    cmd: "pollDeviceCode",
+                    data: {serial: user.device.device_serial, publicCode: pair.public_code, privateCode: pair.private_code}
+                }, function(result) {
+                    if (attempt.cancelled) return;
+                    if (!result) {
+                        stopLogin("The extension background service did not respond. Please try again.");
+                        return;
+                    }
+                    if (result.pending) {
+                        status.textContent = "Waiting for approval on Amazon...";
+                        schedulePoll(attempt, user, pair, intervalMs);
+                        return;
+                    }
+                    if (result.error) {
+                        stopLogin("Amazon device registration failed: " + (result.error.message || result.error.type || "Unknown error"));
+                        return;
+                    }
+                    var registeredUser = user;
+                    var response = result.response;
+                    var success = response && response.success;
+                    var tokens = success && success.tokens || {};
+                    var extensions = success && success.extensions || {};
+                    if (!success || !tokens.bearer || !tokens.bearer.access_token ||
+                        !tokens.mac_dms || !tokens.mac_dms.adp_token || !tokens.mac_dms.device_private_key) {
+                        stopLogin("Amazon approved the code but did not return usable device credentials.");
+                        return;
+                    }
+                    registeredUser.access_token = tokens.bearer.access_token;
+                    registeredUser.name = extensions.customer_info && extensions.customer_info.name || "Signed in";
+                    registeredUser.device.device_name = extensions.device_info && extensions.device_info.device_name || "Registered Kindle Fire";
+                    registeredUser.device.main_adp_token = tokens.mac_dms.adp_token;
+                    registeredUser.device.main_device_private_key = tokens.mac_dms.device_private_key;
+                    registeredUser.device.associated_adp_token = tokens.mac_dms.adp_token;
+                    registeredUser.device.associated_device_private_key = tokens.mac_dms.device_private_key;
+                    registeredUser.device.appstore_credential_source = "device_code_mac_dms_direct";
+                    registeredUser.device.delivery_credential_mode = "main";
+                    status.textContent = "Amazon approved the code. Saving your session...";
+                    BrowserStorage.set({user: registeredUser}, function() {
+                        if (attempt.cancelled) return;
+                        if (chrome.runtime.lastError) {
+                            stopLogin("Could not save the Amazon session: " + chrome.runtime.lastError.message);
+                            return;
+                        }
+                        loginAttempt = null;
+                        window.location.reload();
+                    });
+                });
+            }, intervalMs);
+        }
+
         document.getElementById("btn-oa2").addEventListener("click", function(event) {
             event.preventDefault();
+            if (loginAttempt) return;
+            var attempt = {cancelled: false, timer: null, deadline: 0};
+            loginAttempt = attempt;
+            button.disabled = true;
+            button.textContent = "Preparing sign-in...";
+            status.textContent = "Requesting a sign-in code from Amazon...";
             AppstoreUtils.getDeviceSerial(function(serial) {
                 AppstoreUtils.getAuthIdentity(function(identity) {
-                    var clientId = AppstoreUtils.getOa2ClientId(serial, identity.deviceType || AppstoreUtils.DEVICE_TYPE_MAIN);
-                    var parameters = {
-                        "openid.oa2.client_id": clientId,
-                        "openid.oa2.response_type": "token",
-                        "openid.ns.pape": "http://specs.openid.net/extensions/pape/1.0",
-                        pageId: "amzn_device_common_light",
-                        "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
-                        "openid.assoc_handle": "amzn_appshop_android_us",
-                        disableLoginPrepopulate: 1,
-                        accountStatusPolicy: "P1",
-                        "openid.pape.max_auth_age": 0,
-                        "openid.ns.oa2": "http://www.amazon.com/ap/ext/oauth/2",
-                        "openid.ns": "http://specs.openid.net/auth/2.0",
-                        "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
-                        "openid.mode": "checkid_setup",
-                        "openid.oa2.scope": "device_auth_access",
-                        "openid.return_to": "https://www.amazon.com/gp/yourstore/home"
-                    };
-                    var query = Object.keys(parameters).map(function(key) {
-                        return key + "=" + encodeURIComponent(parameters[key]);
-                    }).join("&");
-                    window.location.href = AppstoreAPI.API_OAUTH2_SIGNIN + "?" + query;
+                    AppstoreAPI.createCodePair(serial, identity.deviceType || AppstoreUtils.DEVICE_TYPE_MAIN)
+                        .then(function(pair) {
+                            if (attempt.cancelled) return;
+                            var seconds = Math.max(1, Math.min(Number(pair.expires_in) || 600, 600));
+                            var intervalMs = Math.max(5000, Math.min((Number(pair.polling_interval_in_seconds) || 5) * 1000, 30000));
+                            attempt.deadline = Date.now() + seconds * 1000;
+                            panel.style.display = "block";
+                            document.getElementById("login-code").textContent = pair.public_code;
+                            button.textContent = "Waiting for approval...";
+                            status.textContent = "Enter the code on Amazon. This page will finish sign-in automatically.";
+                            BrowserTabs.create({url: "https://www.amazon.com/code"});
+                            schedulePoll(attempt, {
+                                access_token: "",
+                                device: {device_serial: serial, device_model: AppstoreUtils.DEVICE_MODEL, os_version: AppstoreUtils.OS_VERSION}
+                            }, pair, intervalMs);
+                        }).catch(function(error) {
+                            if (!attempt.cancelled) stopLogin(error && error.message || "Could not request an Amazon sign-in code.");
+                        });
                 });
             });
+        });
+        document.getElementById("btn-cancel-login").addEventListener("click", function(event) {
+            event.preventDefault();
+            stopLogin("Sign-in cancelled.");
         });
     }
 

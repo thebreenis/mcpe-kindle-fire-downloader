@@ -571,6 +571,22 @@ chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
     var cmd = message.cmd;
     var data = message.data || {};
 
+    if (cmd === "pollDeviceCode") {
+        if (sender.url !== chrome.runtime.getURL("options.html") ||
+            !/^[0-9a-f]{32}$/i.test(data.serial || "") ||
+            !data.publicCode || !data.privateCode) {
+            sendResponse({error: {type: "InvalidRequest", message: "Invalid sign-in request."}});
+            return;
+        }
+        AppstoreAPI.pollCodePair(data.serial, {
+            public_code: data.publicCode,
+            private_code: data.privateCode
+        }).then(sendResponse).catch(function(error) {
+            sendResponse({error: {type: "NetworkError", message: String(error && error.message || error)}});
+        });
+        return true;
+    }
+
     if (cmd === "download") {
         /* v0.5.34 production candidate: use the exact path that succeeded in
          * the v0.5.33 matrix. Main auth/register mac_dms -> direct MAS

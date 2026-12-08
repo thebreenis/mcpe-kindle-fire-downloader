@@ -50,6 +50,21 @@ a {
   border-radius: 4px;
   margin-top: 10px; }
 
+#login-code-panel {
+  margin: 24px auto 0;
+  padding: 18px;
+  background: #f9f9f9;
+  border-radius: 4px; }
+
+#login-code {
+  font: bold 32px Consolas, monospace;
+  letter-spacing: 0.18em;
+  color: #222; }
+
+#login-status {
+  min-height: 1.5em;
+  color: #555; }
+
 .page-options .download-note {
   margin-top: 32px;
   padding: 14px 16px;

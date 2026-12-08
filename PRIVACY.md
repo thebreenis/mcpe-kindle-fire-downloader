@@ -21,6 +21,8 @@ To provide that function, the extension handles:
 - the Amazon account display name returned by Amazon;
 - an Amazon OAuth access token and Appstore device credentials returned after
   the user signs in;
+- a short Amazon sign-in code and its temporary pairing secret while the
+  Options page waits for account approval;
 - a randomly generated device serial, Amazon's registered-device name, and the
   fixed Minecraft-compatible Kindle Fire profile used for Appstore delivery;
 - the ASIN and current numeric application version exposed by an Amazon Appstore
@@ -38,6 +40,11 @@ Amazon authentication and device-registration information is stored only in
 Chrome's local extension storage so that the user can remain signed in. It is
 used only to register the compatible Appstore profile and request an APK that
 Amazon authorizes for that account.
+
+The sign-in code and pairing secret remain in memory while sign-in is pending.
+The Options page sends them to the extension's background worker for approval
+checks. They are not stored and are discarded when sign-in finishes, is
+cancelled, or the page closes.
 
 The extension reads Appstore details only from the Amazon product page on which
 the user invokes Download APK. The Options-page Minecraft button checks the
@@ -78,4 +85,4 @@ except when a user voluntarily submits a sanitized debug log for support.
 Questions about this policy may be submitted through the project's GitHub
 repository:
 
-https://github.com/alec2dabreen/mcpe-kindle-fire-downloader
+https://github.com/thebreenis/mcpe-kindle-fire-downloader

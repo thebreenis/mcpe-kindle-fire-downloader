@@ -2,6 +2,7 @@
 
 var AppstoreAPI = {
     API_OAUTH2_SIGNIN: "https://www.amazon.com/ap/signin",
+    API_CREATE_CODE_PAIR: "https://api.amazon.com/auth/create/codepair",
     API_AUTH_REGISTER: "https://api.amazon.com/auth/register",
     API_REGISTER_DEVICE: "https://firs-ta-g7g.amazon.com/FirsProxy/registerDevice",
     API_REGISTER_ASSOCIATED_DEVICE: "https://firs-ta-g7g.amazon.com/FirsProxy/registerAssociatedDevice",
@@ -9,11 +10,71 @@ var AppstoreAPI = {
     API_PRODUCT_METADATA_BASE: "https://mas-ssr.amazon.com/gp/masclient/dp/",
     API_APPSTORE_ONLY_REGISTER_DEVICE: "https://mas-ext.amazon.com/appstoreOnlyRegisterDevice",
 
-    register: function(user, success, error) {
-        AppstoreUtils.getAuthIdentity(function(identity) {
+    createCodePair: function(serial, deviceType) {
+        return fetch(AppstoreAPI.API_CREATE_CODE_PAIR, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                code_data: {device_serial: serial, device_type: deviceType, domain: "Device"},
+                code_properties: {code_duration: "600", code_length: "5"}
+            }),
+            credentials: "omit"
+        }).then(function(response) {
+            return response.json().then(function(data) {
+                if (!response.ok || !data.public_code || !data.private_code) {
+                    throw new Error("Amazon could not create a sign-in code (HTTP " + response.status + ").");
+                }
+                return data;
+            });
+        });
+    },
+
+    pollCodePair: function(serial, pair) {
+        return new Promise(function(resolve) { AppstoreUtils.getAuthIdentity(resolve); }).then(function(identity) {
             var request = {
                 requested_extensions: ["device_info", "customer_info"],
                 auth_data: {
+                    code_pair: {public_code: pair.public_code, private_code: pair.private_code},
+                    use_global_authentication: "true"
+                },
+                registration_data: {
+                    device_model: identity.deviceModel || "defaultDeviceName",
+                    device_serial: serial,
+                    software_version: "130050001",
+                    device_type: identity.deviceType || AppstoreUtils.DEVICE_TYPE_MAIN,
+                    domain: "Device",
+                    app_version: "647000110",
+                    app_name: AppstoreUtils.APP_NAME,
+                    os_version: identity.osVersion || "defaultOsVersion"
+                },
+                requested_token_type: ["bearer", "mac_dms"]
+            };
+            return fetch(AppstoreAPI.API_AUTH_REGISTER, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(request),
+                credentials: "omit",
+                cache: "no-store"
+            });
+        }).then(function(response) {
+            return response.text().then(function(text) {
+                var result;
+                try { result = JSON.parse(text); }
+                catch (_) { return {error: {type: "InvalidResponse", message: "Amazon returned invalid device registration data."}}; }
+                var errorCode = result.response && result.response.error && result.response.error.code || "HTTP" + response.status;
+                APKDebug.log("deviceCode.register", "POLL_RESULT", {status: response.status, errorCode: response.ok ? null : errorCode});
+                if (response.status === 401 && errorCode === "Unauthorized") return {pending: true};
+                if (!response.ok) return {error: {type: errorCode, message: "Amazon device registration returned HTTP " + response.status + "."}};
+                return {response: result.response || null};
+            });
+        });
+    },
+
+    register: function(user, success, error, authData) {
+        AppstoreUtils.getAuthIdentity(function(identity) {
+            var request = {
+                requested_extensions: ["device_info", "customer_info"],
+                auth_data: authData || {
                     access_token: user.access_token,
                     use_global_authentication: "true"
                 },
@@ -46,10 +107,20 @@ var AppstoreAPI = {
                         responseText: xhr.responseText,
                         identityPreset: identity.preset || "custom"
                     });
-                    if (error) error.call(xhr);
+                    var errorCode = "HTTP" + xhr.status;
+                    try {
+                        var failure = JSON.parse(xhr.responseText);
+                        errorCode = failure.response && failure.response.error && failure.response.error.code || errorCode;
+                    } catch (_) {}
+                    if (error) error(errorCode, "Amazon device registration returned HTTP " + xhr.status + ".", xhr.status);
                     return;
                 }
-                var result = JSON.parse(xhr.responseText);
+                var result;
+                try { result = JSON.parse(xhr.responseText); }
+                catch (_) {
+                    if (error) error("InvalidResponse", "Amazon device registration returned invalid JSON.", xhr.status);
+                    return;
+                }
                 var response = result.response || null;
                 APKDebug.log("auth/register", "SUCCESS", {
                     status: xhr.status,
@@ -65,6 +136,9 @@ var AppstoreAPI = {
             };
             xhr.open("POST", AppstoreAPI.API_AUTH_REGISTER, true);
             xhr.setRequestHeader("Content-Type", "application/json");
+            xhr.onerror = function() {
+                if (error) error("NetworkError", "Could not reach Amazon device registration.", 0);
+            };
             xhr.send(JSON.stringify(request));
         });
     },

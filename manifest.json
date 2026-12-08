@@ -1,7 +1,7 @@
 {
   "name": "APK Downloader for Minecraft: Kindle Fire Edition",
   "description": "Downloads Minecraft for Kindle Fire from an Amazon account that owns the app.",
-  "version": "1.0",
+  "version": "1.1.1",
   "author": "Alec Breen",
   "manifest_version": 3,
   "icons": {
@@ -44,29 +44,6 @@
         "js/browser-support.js",
         "js/cs/content-scripts.js"
       ]
-    },
-    {
-      "matches": [
-        "*://*.amazon.com/gp/yourstore/home*",
-        "*://*.amazon.com.au/gp/yourstore/home*",
-        "*://*.amazon.com.br/gp/yourstore/home*",
-        "*://*.amazon.com.ca/gp/yourstore/home*",
-        "*://*.amazon.com.cn/gp/yourstore/home*",
-        "*://*.amazon.com.fr/gp/yourstore/home*",
-        "*://*.amazon.com.de/gp/yourstore/home*",
-        "*://*.amazon.com.in/gp/yourstore/home*",
-        "*://*.amazon.com.it/gp/yourstore/home*",
-        "*://*.amazon.com.nl/gp/yourstore/home*",
-        "*://*.amazon.com.es/gp/yourstore/home*",
-        "*://*.amazon.com.co.jp/gp/yourstore/home*",
-        "*://*.amazon.com.com.mx/gp/yourstore/home*",
-        "*://*.amazon.co.uk/gp/yourstore/home*"
-      ],
-      "run_at": "document_start",
-      "js": [
-        "js/browser-support.js",
-        "js/cs/oauth2.js"
-      ]
     }
   ],
   "permissions": [
@@ -95,5 +72,5 @@
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlibW1j5aGjEWapbcvtgdY/+K12yjmeg07dgIcU1PQCJA3aVIUxEvTb+IBzgwLRy3KKo4NWPSHOX6n8db50BPOHiEDKhrTtXiqh5V/uui1+m0zPnX/yY2uwxbTEwyh329IdhkRWL+WF1aWg6Ga3C7HC6y11W77S4HJJsWNn2ocCCl4l1I3cJxotYVKyqCzy7UGmNNvUGzcgNSTwB6WjsZ1fv8GK0fymfyT1zocrytEGFu41wtTmu/oeIcNuGwEsZef8f6oWL8ikFl9EXY4hb1jfZ2H27ZNrfSZye7VoXawGV1153MRs1KdWuSLKEKVhYDZsDr261ToUgvzOVVqDB0jwIDAQAB",
-  "version_name": "v1.0"
+  "version_name": "v1.1.1"
 }

@@ -91,7 +91,7 @@ var APKDebug = (function() {
     function format(entries) {
         var header = [
             "APK Downloader for Amazon Appstore - Debug Log",
-            "Build: 1.0-minecraft-kindle-fire-edition",
+            "Build: 1.1.1-minecraft-kindle-fire-edition",
             "Secrets, tokens, private keys and device serials are redacted automatically.",
             ""
         ].join("\n");
