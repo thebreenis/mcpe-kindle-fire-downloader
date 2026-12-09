@@ -3,6 +3,10 @@
 (function() {
     var MINECRAFT_ASIN = "B00992CF6W";
     var MINECRAFT_PAGE = "https://www.amazon.com/dp/" + MINECRAFT_ASIN;
+    // Amazon's listing does not expose appVersionNo for every account. This
+    // mapping was observed on the live listing and confirmed by a successful
+    // download; only use it while the listing still shows this exact release.
+    var VERIFIED_RELEASE = {name:"1.26.70.3", appVersionNo:"655"};
     var attemptLog = [];
     var loginAttempt = null;
 
@@ -12,7 +16,7 @@
             time: new Date().toISOString(),
             extensionVersion: chrome.runtime.getManifest().version,
             targetAsin: MINECRAFT_ASIN,
-            versionStrategy: "live Amazon appVersionNo; no fallback"
+            versionStrategy: "live Amazon appVersionNo, or verified code for matching live release"
         });
     }
 
@@ -84,7 +88,36 @@
                     return fallback;
                 }
             }
-            throw new Error("Amazon did not expose a current Minecraft version. No older version was used.");
+            var technicalDetails = documentCopy.querySelector("#masTechnicalDetails-btf");
+            var versionName = "";
+            if (technicalDetails) {
+                var labels = technicalDetails.querySelectorAll(".a-text-bold");
+                for (var k = 0; k < labels.length; k++) {
+                    if (/^Version:\s*$/i.test(labels[k].textContent || "")) {
+                        var valueNode = labels[k].nextElementSibling;
+                        versionName = valueNode ? String(valueNode.textContent || "").trim() : "";
+                        break;
+                    }
+                }
+            }
+            var displaySource = "technical details";
+            if (!versionName) {
+                var latestUpdate = documentCopy.querySelector("#mas-latest-updates strong");
+                var updateText = latestUpdate ? String(latestUpdate.textContent || "") : "";
+                var updateVersion = updateText.match(/\bversion\s+(\d+(?:\.\d+)+)\b/i);
+                versionName = updateVersion ? updateVersion[1] : "";
+                displaySource = "latest updates";
+            }
+            appendAttemptLog("version.lookup.displayed", {versionName:versionName || null, source:displaySource});
+            if (versionName === VERIFIED_RELEASE.name) {
+                appendAttemptLog("version.resolved", {
+                    version:VERIFIED_RELEASE.appVersionNo,
+                    displayedVersion:versionName,
+                    source:"verified code for matching live release"
+                });
+                return VERIFIED_RELEASE.appVersionNo;
+            }
+            throw new Error("Amazon did not expose a numeric Minecraft version, and its displayed release is not a verified match. No older version was used.");
         });
     }
 

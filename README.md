@@ -1,6 +1,6 @@
 # APK Downloader Browser Extension for Minecraft: Kindle Fire Edition
 
-Version 1.1.1
+Version 1.1.2
 
 This browser extension downloads the Kindle Fire edition of Minecraft from the Amazon
 Appstore account that owns it.
@@ -27,9 +27,11 @@ whether the account owns the app or to purchase it before using the extension.
 
 Before downloading, the extension reads the live Minecraft app page on Amazon
 and attempts to determine the latest available version. It extracts Amazon's
-current numeric `appVersionNo` and uses that value for the download. If the live
-version cannot be determined, it stops rather than silently using an older
-hard-coded version.
+current numeric `appVersionNo` and uses that value for the download. Some
+Amazon page layouts omit that field. In that case, the extension uses the
+confirmed code `655` only while the live listing displays release `1.26.70.3`.
+If the listing changes or the version cannot be determined, it stops rather
+than silently using an older version.
 
 Amazon Appstore product pages also show one extension control: **Download APK**.
 
